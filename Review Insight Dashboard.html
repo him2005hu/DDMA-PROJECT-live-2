@@ -1,0 +1,269 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Review Insight Dashboard</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: sticky header + tab bar, KPI strip, one active panel of linked charts and a detail pane */
+:root{
+  --bg:#f5f6f8; --surface:#ffffff; --fg:#14171f; --muted:#5d6577; --line:#e2e5ec;
+  --accent:#2457d6; --accent-soft:#e6edfc;
+  --pos:#1f9d6a; --neu:#8a93a6; --neg:#d6453d; --warn:#c98a12;
+  --font-d:'Space Grotesk',system-ui,sans-serif; --font-b:'Inter',system-ui,sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0f1218; --surface:#171b24; --fg:#e8ebf2; --muted:#9aa3b6; --line:#262c39;
+  --accent:#6f96ff; --accent-soft:#1e2a4a; --pos:#3dc08a; --neu:#8a93a6; --neg:#f06a62; --warn:#e0a933; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0f1218; --surface:#171b24; --fg:#e8ebf2; --muted:#9aa3b6; --line:#262c39;
+  --accent:#6f96ff; --accent-soft:#1e2a4a; --pos:#3dc08a; --neu:#8a93a6; --neg:#f06a62; --warn:#e0a933; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-b);font-size:14px;line-height:1.5}
+.wrap{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+header{padding-block:22px 6px}
+.eyebrow{font-size:11px;letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+h1{font-family:var(--font-d);font-size:clamp(22px,3.4vw,32px);line-height:1.15;margin:6px 0 4px;text-wrap:balance}
+.sub{color:var(--muted);max-width:70ch}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+.tabs{display:flex;gap:4px;overflow-x:auto;padding-block:10px}
+.tab{font:500 13px var(--font-b);color:var(--muted);background:none;border:1px solid transparent;border-radius:8px;padding:7px 13px;cursor:pointer;white-space:nowrap}
+.tab:hover{color:var(--fg)}
+.tab[aria-selected="true"]{background:var(--accent-soft);color:var(--accent);border-color:var(--accent)}
+button:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{padding-block:18px 40px;display:grid;gap:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.kpi b{display:block;font-family:var(--font-d);font-size:26px;font-variant-numeric:tabular-nums;line-height:1.1}
+.kpi span{font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.c4{grid-column:span 4}.c5{grid-column:span 5}.c6{grid-column:span 6}.c7{grid-column:span 7}.c8{grid-column:span 8}.c12{grid-column:span 12}
+@media(max-width:860px){.c4,.c5,.c6,.c7,.c8{grid-column:span 12}}
+h2{font-family:var(--font-d);font-size:16px;margin:0 0 2px}
+.note{color:var(--muted);font-size:12.5px;margin:0 0 12px}
+.chart{position:relative;height:300px}
+.chart.tall{height:340px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-bottom:10px}
+.seg button{font:500 12px var(--font-b);background:var(--surface);color:var(--muted);border:0;padding:6px 12px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+.pill{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:2px 9px}
+.pill.pos{background:color-mix(in srgb,var(--pos) 18%,transparent);color:var(--pos)}
+.pill.neg{background:color-mix(in srgb,var(--neg) 18%,transparent);color:var(--neg)}
+.pill.neu{background:color-mix(in srgb,var(--neu) 20%,transparent);color:var(--muted)}
+.pill.warn{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+.detail dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;margin:10px 0 0}
+.detail dt{color:var(--muted);font-size:12px}.detail dd{margin:0}
+.quote{border-left:3px solid var(--line);padding:4px 0 4px 10px;margin:8px 0;color:var(--muted)}
+.quote b{color:var(--fg);font-weight:600}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:600}
+tr.row{cursor:pointer}tr.row:hover td{background:var(--accent-soft)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;min-width:70px}
+.bar i{display:block;height:100%;background:var(--neg)}
+.foot{color:var(--muted);font-size:12px;margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.chip{font:500 12px var(--font-b);border:1px solid var(--line);background:var(--surface);color:var(--fg);border-radius:99px;padding:4px 11px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.panel[hidden]{display:none!important}
+select{font:13px var(--font-b);background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+@media (prefers-reduced-motion:no-preference){.kpi,.card{transition:border-color .15s}.card:hover{border-color:var(--accent)}}
+</style>
+
+<header class="wrap">
+  <div class="eyebrow">Galgotias University · School of AI · CEP 7</div>
+  <h1>Consumer Electronics Review Insights</h1>
+  <p class="sub">Sentiment and topic modeling of 631 Reliance Digital reviews, benchmarked against the Croma catalog. Click any chart, row or button to explore.</p>
+</header>
+<nav><div class="wrap"><div class="tabs" role="tablist" id="tabs"></div></div></nav>
+
+<main class="wrap">
+  <div class="kpis" id="kpis"></div>
+
+  <!-- OVERVIEW -->
+  <section class="panel" id="p-overview">
+    <div class="grid">
+      <div class="card c5"><h2>Overall sentiment</h2><p class="note">VADER compound score. Tap a slice for detail.</p>
+        <div class="chart"><canvas id="cSent"></canvas></div><div class="detail" id="sentDetail"></div></div>
+      <div class="card c7"><h2>Customer voice</h2><p class="note">Example reviews from the dataset.</p>
+        <div class="quote"><span class="pill pos">Positive</span> “Thanks, this is a fantastic laptop.”</div>
+        <div class="quote"><span class="pill neu">Neutral</span> “I have using this product from last 3 years”</div>
+        <div class="quote"><span class="pill neg">Negative</span> “Low volume &amp; low base on this product”</div>
+        <div class="quote"><span class="pill neg">Durability</span> “Remote buttons stopped working just in 2 months”</div>
+        <div class="quote"><span class="pill neg">Delivery</span> “delivery service was worst ... 4 days late”</div>
+        <div class="quote"><span class="pill neg">Battery</span> “Battery backup around 1.5 hours”</div>
+        <p class="foot">Method: 1 Prepare → 2 Sentiment (≥0.05 positive, ≤−0.05 negative) → 3 Topics (8 keyword themes + LDA with 6 topics) → 4 Insight.</p></div>
+      <div class="card c12"><h2>Dataset: Reliance Digital vs Croma</h2><p class="note">Reliance is the primary analysis (customer reviews). Croma is a catalog benchmark with no reviews, so it is compared on price mix only.</p>
+        <div class="scroll"><table id="tCmp"></table></div></div>
+    </div>
+  </section>
+
+  <!-- TOPICS -->
+  <section class="panel" id="p-topics" hidden>
+    <div class="grid">
+      <div class="card c7"><h2>Themes</h2><p class="note">Switch the metric, then click a bar for the theme detail.</p>
+        <div class="seg" id="topicMetric"><button data-m="mentions" aria-pressed="true">Mentions</button><button data-m="neg" aria-pressed="false">Negative %</button></div>
+        <div class="chart tall"><canvas id="cTopic"></canvas></div></div>
+      <div class="card c5 detail" id="topicDetail"></div>
+      <div class="card c12"><h2>LDA latent topics (6)</h2><p class="note">Keyword themes and LDA agree: quality, price-value and sound dominate; delivery, service and battery carry the complaints.</p>
+        <div class="scroll"><table id="tLda"></table></div></div>
+    </div>
+  </section>
+
+  <!-- PAIN POINTS -->
+  <section class="panel" id="p-pain" hidden>
+    <div class="grid">
+      <div class="card c6"><h2>Top complaints</h2><p class="note">Review counts among the 26 negative reviews and related mentions.</p><div class="chart tall"><canvas id="cComp"></canvas></div></div>
+      <div class="card c6"><h2>Top praise</h2><p class="note">Mentions in positive reviews. 41 reviews recommend the product, 27 call it excellent.</p><div class="chart tall"><canvas id="cPraise"></canvas></div></div>
+      <div class="card c12"><h2>Emerging trends: feature-based</h2><p class="note">Review dates are blank, so trends use product features. Share of products with complaints, with the feature vs without.</p>
+        <div class="chart"><canvas id="cFeat"></canvas></div>
+        <p class="foot">ANC, long playback and calling watches draw fewer complaints (2–4% vs about 10%). Type-C / fast-charge is slightly worse (11.8%). Counts are small: indicative only.</p></div>
+    </div>
+  </section>
+
+  <!-- BRAND / PRICE -->
+  <section class="panel" id="p-brand" hidden>
+    <div class="grid">
+      <div class="card c7"><h2>Average sentiment by brand</h2><p class="note">Brands with 15+ reviews. Click a bar for its negative review count.</p>
+        <div class="seg" id="brandSort"><button data-s="score" aria-pressed="true">By score</button><button data-s="neg" aria-pressed="false">By negatives</button></div>
+        <div class="chart tall"><canvas id="cBrand"></canvas></div></div>
+      <div class="card c5 detail" id="brandDetail"></div>
+      <div class="card c7"><h2>Price band</h2><p class="note">Pick a view. The ₹5k–30k band has the highest negative share (6 of 78 reviews).</p>
+        <div class="seg" id="priceView"><button data-v="sent" aria-pressed="true">Sentiment</button><button data-v="mix" aria-pressed="false">Mix vs Croma</button></div>
+        <div class="chart"><canvas id="cPrice"></canvas></div></div>
+      <div class="card c5"><h2>Category</h2><p class="note">Click a row to highlight.</p>
+        <div class="scroll"><table id="tCat"></table></div></div>
+    </div>
+  </section>
+
+  <!-- ACTIONS -->
+  <section class="panel" id="p-act" hidden>
+    <div class="grid">
+      <div class="card c12"><h2>Recommendations ranked by evidence</h2>
+        <div class="chips" id="actFilter"></div>
+        <div class="scroll"><table id="tAct"></table></div>
+        <p class="foot">KPIs to track: negative review share (now 4.1%), complaint count per topic, on-time delivery rate, return and replacement rate within 90 days.</p></div>
+      <div class="card c6"><h2>Conclusion</h2><p class="note">Sentiment is 90.5% positive. Durability, delivery and service drive most complaints. The ₹5k–30k band and premium brands carry the most risk.</p></div>
+      <div class="card c6"><h2>Limitations and next steps</h2><p class="note">Only 26 negative reviews; no dates or ratings; brand and category inferred from names; one retailer. Next: add dates for monthly trends, collect Croma and Amazon reviews, aspect-level sentiment with transformers, validate on a larger sample.</p></div>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const D={
+ sent:[{k:'Positive',n:571,p:90.5,c:'--pos',t:'Average compound score 0.60. Praise centres on quality, sound and value.'},
+       {k:'Neutral',n:34,p:5.4,c:'--neu',t:'Short, factual or mixed reviews.'},
+       {k:'Negative',n:26,p:4.1,c:'--neg',t:'Mostly durability, delivery and service problems.'}],
+ topics:[
+  {k:'Quality & Performance',m:233,neg:3.9,lda:'Laptops and PC gear; power banks, build',pain:'Stopped working or durability issues (30 reviews)',praise:'Quality (152 mentions)',act:'Burn-in testing; faster replacement for early failures'},
+  {k:'Price & Value',m:157,neg:3.8,lda:'Value for money',pain:'Mid-price (₹5k–30k) expectations',praise:'Value (33)',act:'Review features, warranty and pricing in the ₹5k–30k band'},
+  {k:'Sound & Audio',m:147,neg:4.8,lda:'Earbud audio',pain:'Low volume or weak bass (3)',praise:'Sound (102), bass (37)',act:'Tune volume and bass'},
+  {k:'Delivery & Packaging',m:97,neg:5.2,lda:'Delivery and store service',pain:'Late or damaged delivery (7)',praise:'Delivery (61)',act:'Protective packaging, slot tracking, late-delivery alerts'},
+  {k:'Design & Comfort',m:95,neg:4.2,lda:'Earbud audio',pain:'Comfort, fit and wire stiffness (17)',praise:'Build and design',act:'Softer neckband wires, ear-fit options'},
+  {k:'Battery & Charging',m:82,neg:4.9,lda:'Battery life',pain:'Battery drain (7); backup around 1.5 hours',praise:'Battery (51)',act:'Verify backup claims, improve battery QC'},
+  {k:'Service & Support',m:80,neg:7.5,lda:'Delivery and store service',pain:'Poor store service (5)',praise:'Helpful staff',act:'Faster store and after-sales resolution, clear return path'},
+  {k:'Connectivity & Heating',m:36,neg:2.8,lda:'Laptops and PC gear',pain:'Heating, lag, hanging (8)',praise:'—',act:'Monitor on the watch-list'}],
+ lda:[[1,'delivery, service, fast','Delivery and store service'],[2,'battery, backup, charge','Battery life'],[3,'price, money, value','Value for money'],[4,'mouse, display, laptop','Laptops and PC gear'],[5,'sound, bass, buds','Earbud audio'],[6,'power, bank, build','Power banks, build']],
+ comp:[['Stopped working / durability',30],['Comfort, fit, wire stiffness',17],['Heating, lag, hanging',8],['Late or damaged delivery',7],['Battery drain',7],['Poor store service',5],['Low volume / weak bass',3]],
+ praise:[['Quality',152],['Sound',102],['Delivery',61],['Battery',51],['Bass',37],['Value',33]],
+ feat:{l:['ANC (79)','Type-C / fast charge (76)','Gaming mode (47)','Calling smartwatch (39)','Long playback 60+ hrs (56)'],w:[3.8,11.8,8.5,2.6,1.8],o:[10.3,9.2,9.6,10.0,10.3]},
+ brand:[['pTron',0.78,0,'none'],['Lenovo',0.68,0,'none'],['Noise',0.67,0,'none'],['OnePlus',0.64,null,'—'],['Sony',0.63,2,'2 of 30'],['boAt',0.62,3,'3 of 98'],['Hammer',0.60,null,'—'],['Apple',0.58,4,'4 of 52'],['HP',0.58,2,'2 of 35'],['Zebronics',0.54,2,'2 of 37']],
+ price:{l:['Under ₹1k','₹1k–5k','₹5k–30k','Above ₹30k'],n:[176,244,78,133],pos:[88.6,91.4,88.5,92.5],neg:[3.4,4.1,7.7,3.0],rel:[27.3,28.8,15.0,28.8],cro:[16.4,31.8,32.7,19.1]},
+ cat:[['Audio',292,0.61,'9.9%'],['Laptops / PC',156,0.57,'9.0%'],['Wearables',23,0.68,'0%'],['Other',160,0.58,'10.6%']],
+ act:[[1,'Durability & quality control','30 reviews mention failures','Burn-in testing; faster replacement for early failures in buttons, pods, batteries'],
+      [2,'Delivery & packaging','5.2% negative, 7 late or damaged','Protective packaging, slot tracking, late-delivery alerts'],
+      [3,'Service & support','Highest negative share, 7.5%','Faster store and after-sales resolution, clear return path'],
+      [4,'Audio & comfort','17 comfort, 3 volume or bass','Tune volume and bass, softer neckband wires, ear-fit options'],
+      [5,'Mid-price value','7.7% negative in ₹5k–30k','Review features, warranty and pricing in this band'],
+      [6,'Battery','7 drain or short backup','Verify backup claims, improve battery QC']]
+};
+const tabs=[['overview','Overview'],['topics','Topics'],['pain','Pain points & trends'],['brand','Brand, category & price'],['act','Action plan']];
+const state={tab:'overview',metric:'mentions',topic:0,brand:0,bsort:'score',pview:'sent',cat:-1,pri:0,sent:2};
+const charts={};
+function mk(id,cfg){ if(charts[id])charts[id].destroy(); charts[id]=new Chart($('#'+id),cfg); }
+function base(){const f=css('--muted'),g=css('--line');Chart.defaults.color=f;Chart.defaults.font.family="Inter, system-ui, sans-serif";return{g,f}}
+const opts=(extra={})=>({responsive:true,maintainAspectRatio:false,animation:{duration:350},...extra});
+
+/* tabs */
+$('#tabs').innerHTML=tabs.map(([k,l])=>`<button class="tab" role="tab" data-t="${k}" aria-selected="${k===state.tab}">${l}</button>`).join('');
+$('#tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)go(b.dataset.t)};
+function go(t){state.tab=t;document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='p-'+t);try{history.replaceState(null,'','#'+t)}catch(e){}render()}
+function seg(sel,key,attr){document.querySelectorAll(sel+' button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[attr]===state[key])))}
+
+/* KPIs */
+$('#kpis').innerHTML=[['631','Reliance reviews'],['267','Unique products'],['90.5%','Positive'],['4.1%','Negative (26 reviews)'],['0.60','Avg compound score'],['₹89–1.55L','Price range']].map(([a,b])=>`<div class="kpi"><b>${a}</b><span>${b}</span></div>`).join('');
+
+/* tables (static) */
+$('#tCmp').innerHTML=`<tr><th>Dimension</th><th>Reliance</th><th>Croma</th></tr>`+[['Data type','Customer reviews','Product catalog'],['Rows','631 reviews','15,505 rows'],['Unique products','267','10,980 names'],['Text field','Review text','Features, overview'],['Median price (unique)','₹2,699','₹5,799'],['Audio share (by name)','36%','11%'],['Sentiment possible?','Yes','No'],['Role','Primary analysis','Market benchmark']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+$('#tLda').innerHTML=`<tr><th>#</th><th>Top words</th><th>Meaning</th></tr>`+D.lda.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+/* sentiment */
+function sentiment(){const{g}=base();
+ mk('cSent',{type:'doughnut',data:{labels:D.sent.map(s=>s.k),datasets:[{data:D.sent.map(s=>s.n),backgroundColor:D.sent.map(s=>css(s.c)),borderColor:css('--surface'),borderWidth:3,offset:D.sent.map((_,i)=>i===state.sent?10:0)}]},
+  options:opts({cutout:'62%',plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>` ${c.raw} reviews (${D.sent[c.dataIndex].p}%)`}}},onClick:(e,a)=>{if(a.length){state.sent=a[0].index;sentiment()}}})});
+ const s=D.sent[state.sent];$('#sentDetail').innerHTML=`<dl><dt>${s.k}</dt><dd><b>${s.n}</b> reviews · ${s.p}%<br>${s.t}</dd></dl>`}
+
+/* topics */
+function topics(){const{g}=base();const T=D.topics.slice();const key=state.metric==='mentions'?'m':'neg';T.sort((a,b)=>b[key]-a[key]);
+ const sel=D.topics[state.topic].k;
+ mk('cTopic',{type:'bar',data:{labels:T.map(t=>t.k),datasets:[{data:T.map(t=>t[key]),backgroundColor:T.map(t=>t.k===sel?css('--accent'):css(state.metric==='neg'?'--neg':'--neu')),borderRadius:4}]},
+  options:opts({indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>state.metric==='mentions'?` ${c.raw} mentions`:` ${c.raw}% negative`}}},
+   scales:{x:{grid:{color:g},title:{display:true,text:state.metric==='mentions'?'Mentions':'Negative share (%)'}},y:{grid:{display:false}}},
+   onClick:(e,a)=>{if(a.length){state.topic=D.topics.indexOf(T[a[0].index]);topics()}}})});
+ const t=D.topics[state.topic];
+ $('#topicDetail').innerHTML=`<h2>${t.k}</h2><p class="note">Selected theme</p><span class="pill ${t.neg>=5?'neg':t.neg>=4?'warn':'pos'}">${t.neg}% negative</span> <span class="pill neu">${t.m} mentions</span>
+ <dl><dt>LDA topic</dt><dd>${t.lda}</dd><dt>Main complaint</dt><dd>${t.pain}</dd><dt>Praise</dt><dd>${t.praise}</dd><dt>Action</dt><dd>${t.act}</dd></dl>`;
+ seg('#topicMetric','metric','m')}
+$('#topicMetric').onclick=e=>{const b=e.target.closest('button');if(b){state.metric=b.dataset.m;topics()}};
+
+/* pain */
+function pain(){const{g}=base();
+ const hb=(id,arr,col)=>mk(id,{type:'bar',data:{labels:arr.map(a=>a[0]),datasets:[{data:arr.map(a=>a[1]),backgroundColor:css(col),borderRadius:4}]},options:opts({indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{grid:{color:g}},y:{grid:{display:false}}}})});
+ hb('cComp',D.comp,'--neg');hb('cPraise',D.praise,'--pos');
+ mk('cFeat',{type:'bar',data:{labels:D.feat.l,datasets:[{label:'Products with feature',data:D.feat.w,backgroundColor:css('--accent'),borderRadius:4},{label:'All other products',data:D.feat.o,backgroundColor:css('--neu'),borderRadius:4}]},
+  options:opts({plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}%`}}},scales:{y:{grid:{color:g},title:{display:true,text:'% with complaints'}},x:{grid:{display:false}}}})})}
+
+/* brand / price / category */
+function brand(){const{g}=base();const B=D.brand.slice();
+ if(state.bsort==='neg')B.sort((a,b)=>(b[2]??-1)-(a[2]??-1)||b[1]-a[1]);
+ const sel=D.brand[state.brand][0];
+ mk('cBrand',{type:'bar',data:{labels:B.map(b=>b[0]),datasets:[{data:B.map(b=>b[1]),backgroundColor:B.map(b=>b[0]===sel?css('--accent'):css('--neu')),borderRadius:4}]},
+  options:opts({indexAxis:'y',plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>` avg ${c.raw}`}}},scales:{x:{min:0.4,max:0.85,grid:{color:g},title:{display:true,text:'Average VADER score'}},y:{grid:{display:false}}},
+   onClick:(e,a)=>{if(a.length){state.brand=D.brand.findIndex(b=>b[0]===B[a[0].index][0]);brand()}}})});
+ const b=D.brand[state.brand];
+ $('#brandDetail').innerHTML=`<h2>${b[0]}</h2><p class="note">Selected brand</p><span class="pill pos">avg ${b[1]}</span> <span class="pill ${b[2]?'neg':'neu'}">negatives: ${b[3]}</span>
+ <dl><dt>Reading</dt><dd>Counts are small, so rankings are indicative. Premium names such as Apple face higher expectations; pTron, Lenovo and Noise have no negative reviews.</dd></dl>`;
+ seg('#brandSort','bsort','s');
+ price();cat()}
+$('#brandSort').onclick=e=>{const b=e.target.closest('button');if(b){state.bsort=b.dataset.s;brand()}};
+function price(){const{g}=base();const P=D.price;let ds,y;
+ if(state.pview==='sent'){ds=[{label:'Positive %',data:P.pos,backgroundColor:css('--pos'),borderRadius:4},{label:'Negative %',data:P.neg,backgroundColor:css('--neg'),borderRadius:4}];y='% of reviews'}
+ else{ds=[{label:'Reliance (267 products)',data:P.rel,backgroundColor:css('--accent'),borderRadius:4},{label:'Croma (10,980 products)',data:P.cro,backgroundColor:css('--neu'),borderRadius:4}];y='% of products'}
+ mk('cPrice',{type:'bar',data:{labels:P.l.map((l,i)=>state.pview==='sent'?`${l} (${P.n[i]})`:l),datasets:ds},options:opts({plugins:{legend:{position:'bottom'},tooltip:{callbacks:{label:c=>` ${c.dataset.label}: ${c.raw}%`}}},scales:{y:{grid:{color:g},title:{display:true,text:y}},x:{grid:{display:false}}}})});
+ seg('#priceView','pview','v')}
+$('#priceView').onclick=e=>{const b=e.target.closest('button');if(b){state.pview=b.dataset.v;price()}};
+function cat(){$('#tCat').innerHTML=`<tr><th>Category</th><th>Reviews</th><th>Avg</th><th>Non-pos.</th></tr>`+D.cat.map((r,i)=>`<tr class="row" data-i="${i}" ${state.cat===i?'style="background:var(--accent-soft)"':''}><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td></tr>`).join('')}
+$('#tCat').onclick=e=>{const r=e.target.closest('tr.row');if(r){state.cat=+r.dataset.i;cat()}};
+
+/* actions */
+function act(){const L=['All',...D.act.map(a=>'P'+a[0])];
+ $('#actFilter').innerHTML=L.map((l,i)=>`<button class="chip" data-p="${i}" aria-pressed="${state.pri===i}">${l==='All'?'All priorities':l}</button>`).join('');
+ $('#tAct').innerHTML=`<tr><th>Priority</th><th>Area</th><th>Evidence</th><th>Action</th></tr>`+D.act.filter(a=>!state.pri||a[0]===state.pri).map(a=>`<tr><td><span class="pill ${a[0]<=2?'neg':a[0]<=4?'warn':'neu'}">P${a[0]}</span></td><td><b>${a[1]}</b></td><td>${a[2]}</td><td>${a[3]}</td></tr>`).join('')}
+$('#actFilter').onclick=e=>{const b=e.target.closest('.chip');if(b){state.pri=+b.dataset.p;act()}};
+
+function render(){({overview:sentiment,topics,pain,brand,act})[state.tab]()}
+const h=location.hash.slice(1);if(tabs.some(t=>t[0]===h))state.tab=h;
+document.querySelectorAll('.panel').forEach(p=>p.hidden=p.id!=='p-'+state.tab);
+document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===state.tab));
+window.addEventListener('hashchange',()=>{const x=location.hash.slice(1);if(tabs.some(t=>t[0]===x)&&x!==state.tab)go(x)});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>setTimeout(render,50));
+new MutationObserver(()=>setTimeout(render,50)).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+render();
+</script>
+
+</body></html>
